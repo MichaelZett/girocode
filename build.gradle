@@ -1,0 +1,207 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+
+plugins {
+    id 'java-library'
+    id 'jacoco'
+    id 'signing'
+    id 'com.vanniktech.maven.publish' version "${vanniktechPublishVersion}"
+    id 'io.github.ben-manes.versions' version "${benManesVersionsVersion}"
+    id 'net.ltgt.errorprone' version "${errorproneGradleVersion}"
+    id 'net.ltgt.nullaway' version "${nullawayGradleVersion}"
+    id 'com.github.spotbugs' version "${spotbugsGradleVersion}"
+    id 'org.sonarqube' version "${sonarVersion}"
+}
+
+// `group` and `version` come from gradle.properties
+description = 'Payload for SEPA credit transfer QR codes (EPC069-12, GiroCode). No dependencies.'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    errorprone "com.google.errorprone:error_prone_core:${errorproneCoreVersion}"
+    errorprone "com.uber.nullaway:nullaway:${nullawayCoreVersion}"
+
+    testImplementation platform("org.junit:junit-bom:${junitVersion}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "org.assertj:assertj-core:${assertjVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // Usable from Java 17 on
+    options.release = 17
+    options.compilerArgs << '-Werror'
+    options.errorprone.nullaway {
+        severity = CheckSeverity.ERROR
+        annotatedPackages.add('de.zettsystems.girocode')
+    }
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar') {
+    manifest {
+        attributes('Automatic-Module-Name': 'de.zettsystems.girocode',
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version)
+    }
+    metaInf {
+        from(file('LICENSE'))
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+spotbugs {
+    effort = com.github.spotbugs.snom.Effort.valueOf('MAX')
+    reportLevel = com.github.spotbugs.snom.Confidence.valueOf('LOW')
+}
+
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+    reports {
+        html.required = true
+        xml.required = false
+    }
+}
+
+jacoco {
+    toolVersion = "${jacocoVersion}"
+}
+
+jacocoTestReport {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+jacocoTestCoverageVerification {
+    dependsOn tasks.named('jacocoTestReport')
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.95
+            }
+            limit {
+                counter = 'BRANCH'
+                minimum = 0.95
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
+// SONAR_ORGANIZATION (set in CI) switches to SonarQube Cloud; without it the
+// analysis goes to the local instance.
+def sonarOrganization = findProperty('sonar.organization') ?: System.getenv('SONAR_ORGANIZATION')
+
+sonar {
+    properties {
+        property 'sonar.projectKey', sonarOrganization ? 'MichaelZett_girocode' : 'girocode'
+        property 'sonar.projectName', 'girocode'
+        property 'sonar.host.url', sonarOrganization ? 'https://sonarcloud.io' : 'http://localhost:9000'
+        if (sonarOrganization) {
+            property 'sonar.organization', sonarOrganization
+        }
+        def sonarTokenValue = findProperty('sonar.token') ?: System.getenv('SONAR_TOKEN')
+        if (sonarTokenValue) {
+            property 'sonar.token', sonarTokenValue
+        }
+    }
+}
+tasks.named('sonar') {
+    dependsOn tasks.named('jacocoTestReport')
+}
+
+// ------------------------------------------------------ dependency updates
+
+def depUpdateIsUnstable = { String version ->
+    def stable = ['RELEASE', 'FINAL', 'GA'].any { version.toUpperCase().contains(it) }
+    return !stable && !(version ==~ /^[0-9,.v-]+(-r)?$/)
+}
+def depUpdateIsMajorBump = { String current, String candidate ->
+    def cur = current.split(/[.\-]/, 2)[0]
+    def cand = candidate.split(/[.\-]/, 2)[0]
+    return cur.isInteger() && cand.isInteger() && cand.toInteger() > cur.toInteger()
+}
+dependencyUpdates {
+    rejectVersionIf { selection ->
+        (!project.hasProperty('unstable')
+                && depUpdateIsUnstable(selection.candidate.version)
+                && !depUpdateIsUnstable(selection.currentVersion)) ||
+                (!project.hasProperty('major')
+                        && depUpdateIsMajorBump(selection.currentVersion, selection.candidate.version))
+    }
+}
+
+// ------------------------------------------------------ sign & publish
+
+// Snapshots never leave the machine: only a release version is signed and has
+// Maven Central as a target. A version on Central can never be removed.
+def isRelease = !version.toString().endsWith('-SNAPSHOT')
+
+// Locally the GPG agent holds the key; CI hands it in as `signingInMemoryKey`.
+if (isRelease && !project.hasProperty('signingInMemoryKey')) {
+    signing {
+        useGpgCmd()
+    }
+}
+
+mavenPublishing {
+    if (isRelease) {
+        publishToMavenCentral()
+        signAllPublications()
+    }
+
+    coordinates(group.toString(), 'girocode', version.toString())
+
+    pom {
+        name = 'girocode'
+        description = project.description
+        url = 'https://github.com/MichaelZett/girocode'
+        inceptionYear = '2026'
+        licenses {
+            license {
+                name = 'The Apache License, Version 2.0'
+                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                distribution = 'repo'
+            }
+        }
+        developers {
+            developer {
+                id = 'michaelzett'
+                name = 'Michael Zoeller'
+                email = 'michael2.zoeller@gmail.com'
+                organization = 'ZettSystems'
+                organizationUrl = 'https://zettsystems.de/'
+            }
+        }
+        scm {
+            url = 'https://github.com/MichaelZett/girocode'
+            connection = 'scm:git:https://github.com/MichaelZett/girocode.git'
+            developerConnection = 'scm:git:ssh://git@github.com/MichaelZett/girocode.git'
+        }
+        issueManagement {
+            system = 'GitHub'
+            url = 'https://github.com/MichaelZett/girocode/issues'
+        }
+    }
+}

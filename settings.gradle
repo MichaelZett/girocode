@@ -1,0 +1,6 @@
+plugins {
+    // Downloads a missing JDK automatically
+    id 'org.gradle.toolchains.foojay-resolver-convention' version "${foojayResolverVersion}"
+}
+
+rootProject.name = 'girocode'

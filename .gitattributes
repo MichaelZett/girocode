@@ -1,0 +1,10 @@
+#
+# https://help.github.com/articles/dealing-with-line-endings/
+#
+# Everything text is stored and checked out with LF ...
+*               text=auto eol=lf
+
+# ... except Windows script files, which need CRLF.
+*.bat           text eol=crlf
+
+*.jar           binary
