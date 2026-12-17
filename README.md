@@ -1,5 +1,8 @@
 # girocode
 
+[![ci](https://github.com/MichaelZett/girocode/actions/workflows/ci.yml/badge.svg)](https://github.com/MichaelZett/girocode/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/de.zettsystems/girocode)](https://central.sonatype.com/artifact/de.zettsystems/girocode)
+
 Payload for SEPA credit transfer QR codes following EPC069-12, known as *GiroCode* in Germany. Banking apps read such a
 code and fill in the transfer. Java 17 or newer, no dependencies.
 
