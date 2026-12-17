@@ -1,6 +1,8 @@
 # girocode
 
 [![ci](https://github.com/MichaelZett/girocode/actions/workflows/ci.yml/badge.svg)](https://github.com/MichaelZett/girocode/actions/workflows/ci.yml)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=MichaelZett_girocode&metric=alert_status)](https://sonarcloud.io/project/overview?id=MichaelZett_girocode)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=MichaelZett_girocode&metric=coverage)](https://sonarcloud.io/component_measures?id=MichaelZett_girocode&metric=coverage)
 [![Maven Central](https://img.shields.io/maven-central/v/de.zettsystems/girocode)](https://central.sonatype.com/artifact/de.zettsystems/girocode)
 
 Payload for SEPA credit transfer QR codes following EPC069-12, known as *GiroCode* in Germany. Banking apps read such a
